@@ -1,12 +1,30 @@
 #!/usr/bin/env bash
-# Train FluxVLA with the read-only Megatron-LM checkout on PYTHONPATH.
+# Launch a Native MCore recipe through the single FluxVLA training entry.
+#
+# Usage: scripts/train_mcore.sh <config> [extra Megatron args...]
+# The config selects the model recipe and builds the Megatron argument
+# namespace; extra arguments are forwarded by scripts/train.py. Set WORK_DIR
+# to choose the output directory (default: <repo>/work_dirs/mcore).
 set -euo pipefail
 
-MEGATRON_ROOT="${MEGATRON_ROOT:-/ceph/teamGolden/andyzeng/VLA/Megatron-LM}"
-export PYTHONPATH="${MEGATRON_ROOT}:${PYTHONPATH:-}"
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+CONFIG=${1:?usage: scripts/train_mcore.sh <config> [extra Megatron args...]}
+shift
+WORK_DIR=${WORK_DIR:-${ROOT}/work_dirs/mcore}
 
-CONFIG="${1:-configs/pi05/pi05_paligemma_libero_10_mcore.py}"
-WORK_DIR="${2:-work_dirs/pi05_libero_mcore}"
-shift 2 || true
+MEGATRON_ROOT=${MEGATRON_ROOT:-${ROOT}/../Megatron-LM}
+[[ -d "${MEGATRON_ROOT}/megatron" ]] || {
+  echo "Set MEGATRON_ROOT to the read-only Megatron-LM checkout: ${MEGATRON_ROOT}" >&2
+  exit 2
+}
 
-exec bash scripts/train.sh "${CONFIG}" "${WORK_DIR}" "$@"
+export PYTHONPATH="${ROOT}:${MEGATRON_ROOT}:${PYTHONPATH:-}"
+export CUDA_DEVICE_MAX_CONNECTIONS="${CUDA_DEVICE_MAX_CONNECTIONS:-1}"
+
+exec python -m torch.distributed.run \
+  --nproc_per_node="${NPROC_PER_NODE:-1}" \
+  --master_port="${MASTER_PORT:-29500}" \
+  "${ROOT}/scripts/train.py" \
+  --config "${CONFIG}" \
+  --work-dir "${WORK_DIR}" \
+  "$@"

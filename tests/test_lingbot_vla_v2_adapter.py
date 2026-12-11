@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -65,8 +66,9 @@ def test_pad55d_rejects_oversized_features():
 
 
 def test_qwen3vl_transform_restores_per_image_patch_axis():
-    processor_path = ('/ceph/teamGolden/andyzeng/VLA/models/'
-                      'Qwen3-VL-4B-Instruct')
+    processor_path = os.environ.get('LINGBOT_PROCESSOR_PATH', '')
+    if not processor_path or not Path(processor_path).is_dir():
+        pytest.skip('Set LINGBOT_PROCESSOR_PATH to a Qwen3-VL processor dir')
     transform = LingBotQwen3VLImageTransform(processor_path)
     images = torch.randint(0, 255, (3, 3, 224, 224), dtype=torch.uint8).numpy()
     output = transform({'images': images})

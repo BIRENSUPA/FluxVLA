@@ -8,13 +8,20 @@ import torch
 
 from fluxvla.models.vlas.lingbot_vla_v2 import LingBotVLAV2
 
-ROOT = '/ceph/teamGolden/andyzeng/VLA'
-CHECKPOINT = os.environ.get(
-    'LINGBOT_SMOKE_CHECKPOINT',
-    f'{ROOT}/models/lingbot-vla-v2-6b',
-)
-TOKENIZER = os.environ.get('LINGBOT_SMOKE_TOKENIZER',
-                           f'{ROOT}/models/Qwen3-VL-4B-Instruct')
+# Inputs are explicit: no machine-specific defaults are baked in.
+ROOT = os.environ.get('LINGBOT_ROOT', '')
+CHECKPOINT = os.environ.get('LINGBOT_SMOKE_CHECKPOINT', '')
+TOKENIZER = os.environ.get('LINGBOT_SMOKE_TOKENIZER', '')
+
+
+def _require_inputs() -> None:
+    missing = [
+        name for name, value in (('LINGBOT_SMOKE_CHECKPOINT', CHECKPOINT),
+                                 ('LINGBOT_SMOKE_TOKENIZER', TOKENIZER))
+        if not value or not Path(value).is_dir()
+    ]
+    if missing:
+        raise SystemExit('Set explicit smoke inputs: ' + ', '.join(missing))
 
 
 def main() -> None:
@@ -75,13 +82,15 @@ def main() -> None:
     moe_implementation = os.environ.get('LINGBOT_SMOKE_MOE_IMPLEMENTATION')
     if moe_implementation:
         model_config['moe_implementation'] = moe_implementation
+    _require_inputs()
     model = LingBotVLAV2(
-        source_root=f'{ROOT}/lingbot-vla-v2',
+        source_root=f'{ROOT}/lingbot-vla-v2' if ROOT else '',
         tokenizer_path=TOKENIZER,
         pretrained_name_or_path=CHECKPOINT,
         native_config_path=os.environ.get(
             'LINGBOT_NATIVE_CONFIG',
-            f'{ROOT}/lingbot-vla-v2/golden_artifacts/robotwin_reduced.yaml'),
+            (f'{ROOT}/lingbot-vla-v2/golden_artifacts/robotwin_reduced.yaml'
+             if ROOT else '')),
         model_config=model_config,
     )
     model.from_pretrained()

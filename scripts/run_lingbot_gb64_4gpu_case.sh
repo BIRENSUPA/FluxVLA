@@ -91,12 +91,13 @@ if [[ "${BACKEND}" == native ]]; then
         runner.metric.run_dir="${OUT}" \
         runner.max_steps=100 2>&1 | tee "${OUT}/console.log"
 elif [[ "${BACKEND}" == mcore ]]; then
-  NPROC_PER_NODE=4 MASTER_PORT="${MASTER_PORT:-29650}" \
+  NPROC_PER_NODE=4 MASTER_PORT="${MASTER_PORT:-29650}" WORK_DIR="${OUT}" \
   TP="${TP}" EP="${EP}" SP="${SP}" MB="${MB}" GB=64 STEPS="${STEPS}" \
   LR_DECAY_ITERS=100 LINGBOT_MANIFEST="${MANIFEST}" LINGBOT_DATA_MODE=replay \
   LINGBOT_TRAIN_SCOPE=all LINGBOT_MOE_IMPLEMENTATION="${MOE_IMPLEMENTATION}" \
   LINGBOT_FSDP2_STRICT_DP_REDUCTION=0 \
-    bash scripts/train_mcore_lingbot_vla_v2.sh \
+    bash scripts/train_mcore.sh \
+      "${ROOT}/configs/lingbot_vla_v2/lingbot_vla_v2_mcore.py" \
       --lingbot-replay-order official_step_rank \
       --lingbot-sampler-seed 42 --log-interval 1 --eval-iters 0 \
       "${RECOMPUTE_ARG[@]}" 2>&1 | tee "${OUT}/console.log"

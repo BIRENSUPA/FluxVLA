@@ -6,7 +6,7 @@ REPO_DIR="$(dirname "${SCRIPT_DIR}")"
 
 CONFIG="${CONFIG:-${REPO_DIR}/configs/pi05/pi05_paligemma_libero_spatial_full_finetune.py}"
 CKPT="${CKPT:-${REPO_DIR}/work_dirs/pi05_base_eval/checkpoints/pi05_base_fluxvla.safetensors}"
-OUTPUT_DIR="${OUTPUT_DIR:-/ceph/teamGolden/andyzeng/VLA/outputs/rl/fluxvla_e2e/baseline_smoke}"
+OUTPUT_DIR="${OUTPUT_DIR:-${REPO_DIR}/work_dirs/libero_gate2_smoke}"
 GPU_ID="${GPU_ID:-0}"
 MIN_FREE_MEMORY_MB="${MIN_FREE_MEMORY_MB:-40000}"
 MAX_GPU_UTILIZATION="${MAX_GPU_UTILIZATION:-10}"

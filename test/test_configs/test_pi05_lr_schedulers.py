@@ -30,8 +30,12 @@ REMOTE_INFERENCE_CONFIGS = {
     'pi05_paligemma_aloha_remote_inference.py': ('AlohaInferenceRunner', 14),
     'pi05_paligemma_ur3_remote_inference.py': ('URInferenceRunner', 7),
 }
+# Native MCore launchers hand training to Megatron's ``pretrain`` lifecycle,
+# so they carry no FluxVLA optimizer/scheduler configuration.
+MCORE_LAUNCHER_CONFIGS = {'pi05_paligemma_libero_10_mcore.py'}
 TRAINING_CONFIGS = [
     path for path in CONFIGS if path.name not in REMOTE_INFERENCE_CONFIGS
+    and path.name not in MCORE_LAUNCHER_CONFIGS
 ]
 
 

@@ -6,10 +6,13 @@ ROOT = Path(__file__).parents[1]
 
 
 def test_native_entry_uses_megatron_pretrain_contract():
-    source = (ROOT / 'scripts/train_mcore_pi05.py').read_text()
-    assert 'from fluxvla.mcore.launcher import run_mcore' in source
-    assert 'PI05_SPEC' in source
-    assert 'DDPTrainRunner' not in source
+    launcher = (ROOT / 'fluxvla/mcore/launcher.py').read_text()
+    assert 'from megatron.training import pretrain' in launcher
+    assert 'pretrain(' in launcher
+    runner = (ROOT /
+              'fluxvla/engines/runners/megatron_train_runner.py').read_text()
+    assert 'run_mcore(self.spec' in runner
+    assert 'DDPTrainRunner' not in runner
 
 
 def test_native_model_is_megatron_module_with_tp_layers():

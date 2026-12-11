@@ -16,14 +16,28 @@ def test_single_native_mcore_layout():
     assert not (ROOT / 'fluxvla/mcore/pi05_provider.py').exists()
 
 
-def test_native_entrypoints_use_single_mcore_namespace():
-    source = (ROOT / 'scripts/train_mcore_pi05.py').read_text()
-    assert 'fluxvla.mcore.pi05.recipe' in source
-    assert 'mcore_native' not in source
+def test_single_native_entry_and_recipe_registry():
+    runner = (ROOT /
+              'fluxvla/engines/runners/megatron_train_runner.py').read_text()
+    assert 'class MegatronTrainRunner' in runner
+    assert 'run_mcore(self.spec' in runner
+    assert 'DDPTrainRunner' not in runner
+    assert not (ROOT / 'fluxvla/engines/runners/megatron_runtime.py').exists()
+    assert not (ROOT / 'fluxvla/engines/runners/megatron_parallel.py').exists()
+    assert not (ROOT / 'scripts/train_mcore_pi05.py').exists()
+    assert not (ROOT / 'scripts/train_mcore_lingbot_vla_v2.py').exists()
 
-    recipe = (ROOT / 'fluxvla/mcore/pi05/recipe.py').read_text()
-    assert 'from .forward_step import forward_step' in recipe
-    assert 'MCoreModelSpec' in recipe
+    recipes = (ROOT / 'fluxvla/mcore/recipes.py').read_text()
+    assert "'pi05'" in recipes
+    assert "'lingbot-vla-v2'" in recipes
+
+    for config_name in (
+            'configs/pi05/pi05_paligemma_libero_10_mcore.py',
+            'configs/lingbot_vla_v2/lingbot_vla_v2_mcore.py',
+    ):
+        config = (ROOT / config_name).read_text()
+        assert "type='MegatronTrainRunner'" in config
+        assert 'mcore_recipe=' in config
 
 
 def test_mcore_root_does_not_bind_a_concrete_model():

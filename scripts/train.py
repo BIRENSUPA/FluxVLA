@@ -425,11 +425,43 @@ def _prepare_automatic_dataset_statistics(cfg, work_dir):
     dataset_cfg['dataset_statistics_path'] = str(stats_path)
 
 
-def train(args, cfg):
+def _is_mcore_runner(cfg) -> bool:
+    """Whether the config selects Megatron's native training lifecycle."""
+    runner_cfg = cfg.get('runner', None) if hasattr(cfg, 'get') else None
+    if runner_cfg is None or not hasattr(runner_cfg, 'get'):
+        return False
+    runner_type = runner_cfg.get('type', None)
+    if isinstance(runner_type, str):
+        return runner_type == 'MegatronTrainRunner'
+    return getattr(runner_type, '__name__', None) == 'MegatronTrainRunner'
+
+
+def _train_mcore(args, cfg, extra_args=()):
+    """Run one MCore recipe through Megatron's native ``pretrain`` loop.
+
+    The FluxVLA dataset/metric/optimizer config keys are intentionally not
+    consumed here: Megatron's argument namespace and ``pretrain`` own those.
+    """
+    if overwatch.is_rank_zero():
+        _save_resolved_config(cfg, args.work_dir)
+    cfg.runner.cfg = cfg
+    cfg.runner.args = args
+    runner = build_runner_from_cfg(cfg.runner)
+    runner.mcore_args.extend(str(arg) for arg in extra_args)
+    if '--save' not in runner.mcore_args:
+        runner.mcore_args.extend(['--save', args.work_dir])
+    runner.run_setup()
+    return runner.run()
+
+
+def train(args, cfg, extra_args=()):
     """Train the model with the given configuration.
 
     Args:
+        args: Parsed FluxVLA command-line arguments.
         cfg (Config): The configuration object containing training settings.
+        extra_args: Additional command-line arguments not consumed by the
+            FluxVLA parser; forwarded to Megatron for MCore configs.
     """
     seed = _resolve_train_seed(cfg)
     if seed is not None:
@@ -438,6 +470,8 @@ def train(args, cfg):
             overwatch.info(f'Training seed set to {seed}.')
 
     os.makedirs(args.work_dir, exist_ok=True)
+    if _is_mcore_runner(cfg):
+        return _train_mcore(args, cfg, extra_args=extra_args)
     _prepare_automatic_dataset_statistics(cfg, args.work_dir)
     dataset = build_dataset_from_cfg(cfg.train_dataloader.dataset)
     eval_dataset = _build_optional_training_eval_dataset(cfg)
@@ -491,8 +525,8 @@ def train(args, cfg):
 
 
 if __name__ == '__main__':
-    args, _ = parse_args()
+    args, extra_args = parse_args()
     cfg = Config.fromfile(args.config)
     if args.cfg_options is not None:
         cfg.merge_from_dict(args.cfg_options)
-    train(args, cfg)
+    train(args, cfg, extra_args=extra_args)

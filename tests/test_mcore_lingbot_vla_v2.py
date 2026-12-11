@@ -36,32 +36,37 @@ def test_lingbot_recipe_uses_native_mcore_contract():
 
 
 def test_lingbot_entry_uses_common_mcore_launcher():
-    source = (Path(__file__).parents[1] / 'scripts' /
-              'train_mcore_lingbot_vla_v2.py').read_text(encoding='utf-8')
+    config = (Path(__file__).parents[1] / 'configs' / 'lingbot_vla_v2' /
+              'lingbot_vla_v2_mcore.py').read_text(encoding='utf-8')
+    recipes = (Path(__file__).parents[1] / 'fluxvla' / 'mcore' /
+               'recipes.py').read_text(encoding='utf-8')
 
-    assert 'run_mcore(LINGBOT_VLA_V2_SPEC)' in source
-    assert 'FSDPTrainRunner' not in source
+    assert "type='MegatronTrainRunner'" in config
+    assert "mcore_recipe='lingbot-vla-v2'" in config
+    assert 'lingbot-vla-v2' in recipes
+    assert 'FSDPTrainRunner' not in config
 
 
 def test_lingbot_mcore_requires_explicit_external_assets():
-    source = (Path(__file__).parents[1] / 'scripts' /
-              'train_mcore_lingbot_vla_v2.sh').read_text(encoding='utf-8')
+    config = (Path(__file__).parents[1] / 'configs' / 'lingbot_vla_v2' /
+              'lingbot_vla_v2_mcore.py').read_text(encoding='utf-8')
+    shell = (Path(__file__).parents[1] / 'scripts' /
+             'train_mcore.sh').read_text(encoding='utf-8')
 
-    assert '${LINGBOT_CHECKPOINT:?' in source
-    assert '${LINGBOT_TOKENIZER_PATH:?' in source
-    assert '${LINGBOT_NATIVE_CONFIG:?' in source
-    assert '${LINGBOT_DATA_PATH:?' in source
-    assert 'LINGBOT_DATA_MODE:-online' in source
-    assert 'configs/lingbot_vla_v2/assets/robotwin_norm_stats.json' in source
-    assert '/ceph/' not in source
-    assert 'official_captured_batch_manifest_20261020.json' not in source
-    assert '--lr-decay-iters "${LR_DECAY_ITERS:-100}"' in source
-    assert '${LR_DECAY_ITERS:-${STEPS:-2}}' not in source
-    assert '--eval-iters "${EVAL_ITERS:-0}"' in source
-    assert '--master_port="${MASTER_PORT:-29500}"' in source
-    assert ('--lingbot-moe-implementation '
-            '"${LINGBOT_MOE_IMPLEMENTATION:-auto}"' in source)
-    assert '--ddp-average-in-collective' in source
+    assert "'LINGBOT_CHECKPOINT'" in config
+    assert "'LINGBOT_TOKENIZER_PATH'" in config
+    assert "'LINGBOT_NATIVE_CONFIG'" in config
+    assert "'LINGBOT_DATA_PATH'" in config
+    assert "LINGBOT_DATA_MODE', 'online'" in config
+    assert 'assets/robotwin_norm_stats.json' in config
+    assert 'robotwin_norm_stats.json' in config
+    assert '/ceph/' not in config
+    assert 'official_captured_batch_manifest_20261020.json' not in config
+    assert "LR_DECAY_ITERS', '100'" in config
+    assert "EVAL_ITERS', '0'" in config
+    assert '--master_port="${MASTER_PORT:-29500}"' in shell
+    assert "LINGBOT_MOE_IMPLEMENTATION', 'auto'" in config
+    assert '--ddp-average-in-collective' in config
 
 
 def test_lingbot_online_parity_config_pins_compute_and_stable_data_contract():
@@ -72,7 +77,7 @@ def test_lingbot_online_parity_config_pins_compute_and_stable_data_contract():
     assert 'enable_forward_autocast=True' in source
     assert 'runner.max_steps=100' not in source
     assert 'max_steps=100' in source
-    assert 'os.getenv("LINGBOT_DATA_PATH", "")' in source
+    assert "os.getenv('LINGBOT_DATA_PATH', '')" in source
     assert 'LINGBOT_NUM_WORKERS' in source
     assert 'assets/robotwin_norm_stats.json' in source
     assert '/ceph/' not in source
@@ -253,7 +258,7 @@ def test_mcore_provider_reproduces_fsdp2_action_hidden_precision_boundary():
         root /
         'fluxvla/models/vlas/lingbot_native_core/modeling_lingbot_vla_v2.py'
     ).read_text(encoding='utf-8')
-    launcher = (root / 'scripts/train_mcore_lingbot_vla_v2.sh').read_text(
+    model = (root / 'fluxvla/mcore/lingbot_vla_v2/model.py').read_text(
         encoding='utf-8')
 
     assert '_fluxvla_action_hidden_fp32 = True' in provider
@@ -261,7 +266,7 @@ def test_mcore_provider_reproduces_fsdp2_action_hidden_precision_boundary():
     assert 'hidden_states = hidden_states.float()' in model_core
     assert 'out_emb = out_emb.float()' in model_core
     assert 'router_logits = router_logits.float()' in model_core
-    assert 'FLUXVLA_MCORE_PRESERVE_FP32_PARAMS:-0' in launcher
+    assert "FLUXVLA_MCORE_PRESERVE_FP32_PARAMS', '0'" in model
 
 
 def test_mcore_fp32_master_mode_keeps_float16_wrapper_from_rounding(

@@ -1,12 +1,9 @@
 """Tests for logical-model gradient clipping under tensor parallelism."""
 
-from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import torch
 
-from fluxvla.engines.runners.megatron_train_runner import \
-    MegatronNativeTrainRunner
 from fluxvla.mcore.diagnostics import (_fsdp_gradient_divide_factors,
                                        _ordered_grad_reduce_entries,
                                        _tp_aware_fsdp_total_norm)
@@ -83,32 +80,3 @@ def test_tp_aware_fsdp_norm_gathers_shards_and_counts_replicas_once():
                                                 ('sharded', sharded)])
 
     torch.testing.assert_close(total_norm, torch.tensor(13.0))
-
-
-def test_tp_grad_norm_counts_replicas_once_and_all_shards():
-    replicated = torch.nn.Parameter(torch.tensor([1.0]))
-    replicated.grad = torch.tensor([3.0])
-    sharded = torch.nn.Parameter(torch.tensor([1.0]))
-    sharded.grad = torch.tensor([4.0])
-    sharded._tp_sharded = True
-
-    model = Mock()
-    model.parameters.return_value = iter([replicated, sharded])
-    runtime = Mock()
-    runtime.tensor_model_parallel_group.return_value = object()
-    runner = SimpleNamespace(
-        max_grad_norm=2.5,
-        device_id=torch.device('cpu'),
-        vla=model,
-        megatron_runtime=runtime,
-    )
-
-    with (
-            patch('torch.distributed.get_rank', return_value=0),
-            patch('torch.distributed.all_reduce'),
-    ):
-        total_norm = MegatronNativeTrainRunner.clip_grad_norm(runner)
-
-    torch.testing.assert_close(total_norm, torch.tensor(5.0))
-    torch.testing.assert_close(replicated.grad, torch.tensor([1.5]))
-    torch.testing.assert_close(sharded.grad, torch.tensor([2.0]))

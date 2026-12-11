@@ -721,9 +721,8 @@ def test_v3_real_media_decode_and_tail_padding(tmp_path, norm_stats, storage,
             actual._window_rows().column_names)
 
 
-@pytest.mark.parametrize('mode', ['online', 'replay'])
-def test_mcore_launcher_validates_and_forwards_external_paths(tmp_path, mode):
-    # Capture argv instead of starting torchrun; no GPU/model is needed.
+def _mcore_launcher_harness(tmp_path):
+    """Capture argv instead of starting torchrun; no GPU/model is needed."""
     inputs = tmp_path / 'external inputs with spaces'
     inputs.mkdir()
     for name in ('checkpoint', 'tokenizer', 'dataset', 'megatron'):
@@ -739,20 +738,70 @@ def test_mcore_launcher_validates_and_forwards_external_paths(tmp_path, mode):
                       'json.dumps(sys.argv[1:]))\n')
     python.chmod(0o755)
     env = {
-        **os.environ, 'PATH': f"{bindir}{os.pathsep}{os.environ['PATH']}",
+        **os.environ,
+        'PATH': f'{bindir}{os.pathsep}{os.environ["PATH"]}',
         'CAPTURE_ARGV': str(captured),
-        'MEGATRON_ROOT': str(inputs),
-        'LINGBOT_CHECKPOINT': str(inputs / 'checkpoint'),
-        'LINGBOT_TOKENIZER_PATH': str(inputs / 'tokenizer'),
-        'LINGBOT_NATIVE_CONFIG': str(inputs / 'model.yaml'),
-        'LINGBOT_DATA_PATH': str(inputs / 'dataset'),
-        'LINGBOT_MANIFEST': str(inputs / 'manifest.json'),
-        'LINGBOT_DATA_MODE': mode,
-        'LINGBOT_NUM_WORKERS': '2'
+        'MEGATRON_ROOT': str(inputs / 'megatron'),
     }
-    script = ROOT / 'scripts/train_mcore_lingbot_vla_v2.sh'
-    subprocess.run(['bash', str(script)], env=env, cwd=tmp_path, check=True)
+    return inputs, env, captured
+
+
+@pytest.mark.skipif(
+    sys.platform == 'win32', reason='bash launcher is executed on POSIX CI')
+def test_mcore_launcher_forwards_config_and_extra_args(tmp_path):
+    inputs, env, captured = _mcore_launcher_harness(tmp_path)
+    del inputs
+    config = ROOT / 'configs/lingbot_vla_v2/lingbot_vla_v2_mcore.py'
+    script = ROOT / 'scripts/train_mcore.sh'
+    subprocess.run([
+        'bash',
+        script.as_posix(),
+        config.as_posix(), '--lingbot-sampler-seed', '42'
+    ],
+                   env=env,
+                   cwd=tmp_path,
+                   check=True)
     args = json.loads(captured.read_text())
+    assert args[args.index('--config') + 1] == config.as_posix()
+    assert 'work_dirs/mcore' in args[args.index('--work-dir') + 1]
+    assert args[args.index('--lingbot-sampler-seed') + 1] == '42'
+
+
+@pytest.mark.skipif(
+    sys.platform == 'win32', reason='bash launcher is executed on POSIX CI')
+def test_mcore_launcher_rejects_missing_megatron_checkout(tmp_path):
+    _inputs, env, captured = _mcore_launcher_harness(tmp_path)
+    env['MEGATRON_ROOT'] = str(tmp_path / 'missing megatron')
+    config = ROOT / 'configs/lingbot_vla_v2/lingbot_vla_v2_mcore.py'
+    result = subprocess.run([
+        'bash', (ROOT / 'scripts/train_mcore.sh').as_posix(),
+        config.as_posix()
+    ],
+                            env=env,
+                            cwd=tmp_path,
+                            capture_output=True,
+                            text=True)
+    assert result.returncode != 0
+    assert 'MEGATRON_ROOT' in result.stderr
+    assert not captured.exists()
+
+
+@pytest.mark.parametrize('mode', ['online', 'replay'])
+def test_mcore_config_builds_recipe_args(monkeypatch, tmp_path, mode):
+    inputs, _env, _captured = _mcore_launcher_harness(tmp_path)
+    monkeypatch.setenv('LINGBOT_CHECKPOINT', str(inputs / 'checkpoint'))
+    monkeypatch.setenv('LINGBOT_TOKENIZER_PATH', str(inputs / 'tokenizer'))
+    monkeypatch.setenv('LINGBOT_NATIVE_CONFIG', str(inputs / 'model.yaml'))
+    monkeypatch.setenv('LINGBOT_DATA_PATH', str(inputs / 'dataset'))
+    monkeypatch.setenv('LINGBOT_MANIFEST', str(inputs / 'manifest.json'))
+    monkeypatch.setenv('LINGBOT_DATA_MODE', mode)
+    monkeypatch.setenv('LINGBOT_NUM_WORKERS', '2')
+    # Parse eagerly: mmengine enables lazy parsing when it cannot see the
+    # standard library, which is environment-specific and not the CI path.
+    config = Config.fromfile(
+        str(ROOT / 'configs/lingbot_vla_v2/lingbot_vla_v2_mcore.py'),
+        lazy_import=False)
+    args = list(config.runner.mcore_args)
     assert args[args.index('--lingbot-data-mode') + 1] == mode
     assert args[args.index('--lingbot-checkpoint') + 1] == str(inputs /
                                                                'checkpoint')
@@ -767,16 +816,8 @@ def test_mcore_launcher_validates_and_forwards_external_paths(tmp_path, mode):
         assert args[args.index('--lingbot-manifest') + 1] == str(
             inputs / 'manifest.json')
         assert '--lingbot-data-path' not in args
-    captured.unlink()
-    env['LINGBOT_NATIVE_CONFIG'] = str(inputs / 'missing.yaml')
-    result = subprocess.run(['bash', str(script)],
-                            env=env,
-                            cwd=tmp_path,
-                            capture_output=True,
-                            text=True)
-    assert result.returncode != 0
-    assert 'Model YAML not found' in result.stderr
-    assert not captured.exists()
+    assert config.runner.mcore_recipe == 'lingbot-vla-v2'
+    assert 'LINGBOT_CHECKPOINT' in config.runner.mcore_required_env
 
 
 def test_loader_generator_does_not_consume_global_torch_rng():

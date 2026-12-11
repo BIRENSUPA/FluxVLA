@@ -24,20 +24,11 @@ from torch.nn.parallel import DistributedDataParallel as DDP
 
 from fluxvla.models.vlas.lingbot_vla_v2 import LingBotVLAV2
 
-ROOT = Path('/ceph/teamGolden/andyzeng/VLA')
-# Keep the diagnostic default identical to the FluxVLA MCore production
-# launcher.  An alternate checkpoint remains selectable only via an explicit
-# environment override, but must never be selected implicitly.
-CHECKPOINT = Path(
-    os.environ.get(
-        'LINGBOT_ALIGNMENT_CHECKPOINT',
-        '/ceph/teamGolden/andyzeng/VLA/models/lingbot-vla-v2-6b',
-    ))
-TOKENIZER = Path(
-    os.environ.get(
-        'LINGBOT_ALIGNMENT_TOKENIZER',
-        '/ceph/teamGolden/andyzeng/VLA/models/Qwen3-VL-4B-Instruct',
-    ))
+# Inputs are explicit: no machine-specific defaults are baked in. Set
+# LINGBOT_ALIGNMENT_ROOT/CHECKPOINT/TOKENIZER for each diagnostic run.
+ROOT = Path(os.environ.get('LINGBOT_ALIGNMENT_ROOT', ''))
+CHECKPOINT = Path(os.environ.get('LINGBOT_ALIGNMENT_CHECKPOINT', ''))
+TOKENIZER = Path(os.environ.get('LINGBOT_ALIGNMENT_TOKENIZER', ''))
 SCALAR_LOSS_KEYS = (
     'loss',
     'loss_vla',
@@ -334,6 +325,16 @@ def _build_model(
             'action_fp32': True,
             'post_training': False,
         }
+    missing = [
+        name for name, value in (
+            ('LINGBOT_ALIGNMENT_ROOT', ROOT),
+            ('LINGBOT_ALIGNMENT_CHECKPOINT', CHECKPOINT),
+            ('LINGBOT_ALIGNMENT_TOKENIZER', TOKENIZER),
+        ) if not str(value) or not Path(value).exists()
+    ]
+    if missing:
+        raise SystemExit('Set explicit alignment inputs: ' +
+                         ', '.join(missing))
     model = LingBotVLAV2(
         tokenizer_path=str(TOKENIZER),
         pretrained_name_or_path=str(CHECKPOINT),
