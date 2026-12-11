@@ -31,11 +31,11 @@ REMOTE_INFERENCE_CONFIGS = {
     'pi05_paligemma_ur3_remote_inference.py': ('URInferenceRunner', 7),
 }
 # Native MCore launchers hand training to Megatron's ``pretrain`` lifecycle,
-# so they carry no FluxVLA optimizer/scheduler configuration.
-MCORE_LAUNCHER_CONFIGS = {'pi05_paligemma_libero_10_mcore.py'}
+# so they carry no FluxVLA optimizer/scheduler configuration. Keep the filter
+# content-based so a new launcher config never needs a filename special case.
 TRAINING_CONFIGS = [
     path for path in CONFIGS if path.name not in REMOTE_INFERENCE_CONFIGS
-    and path.name not in MCORE_LAUNCHER_CONFIGS
+    and 'MegatronTrainRunner' not in path.read_text(encoding='utf-8')
 ]
 
 

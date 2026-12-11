@@ -4,13 +4,14 @@
 # Usage: scripts/train_mcore.sh <config> [extra Megatron args...]
 # The config selects the model recipe and builds the Megatron argument
 # namespace; extra arguments are forwarded by scripts/train.py. Set WORK_DIR
-# to choose the output directory (default: <repo>/work_dirs/mcore).
+# to choose the output directory (default: work_dirs/mcore/<config stem>).
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CONFIG=${1:?usage: scripts/train_mcore.sh <config> [extra Megatron args...]}
 shift
-WORK_DIR=${WORK_DIR:-${ROOT}/work_dirs/mcore}
+CONFIG_NAME=$(basename "${CONFIG}")
+WORK_DIR=${WORK_DIR:-${ROOT}/work_dirs/mcore/${CONFIG_NAME%.py}}
 
 MEGATRON_ROOT=${MEGATRON_ROOT:-${ROOT}/../Megatron-LM}
 [[ -d "${MEGATRON_ROOT}/megatron" ]] || {

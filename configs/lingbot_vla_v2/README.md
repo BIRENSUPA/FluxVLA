@@ -39,7 +39,7 @@ For MCore online training, also set the read-only Megatron-LM checkout:
 
 ```bash
 export MEGATRON_ROOT=/path/to/Megatron-LM
-NPROC_PER_NODE=4 TP=1 EP=1 MB=1 GB=64 STEPS=100 \
+WORK_DIR=work_dirs/lingbot_mcore NPROC_PER_NODE=4 TP=1 EP=1 MB=1 GB=64 STEPS=100 \
   bash scripts/train_mcore.sh \
     configs/lingbot_vla_v2/lingbot_vla_v2_mcore.py \
     --lingbot-sampler-seed 42
@@ -47,7 +47,9 @@ NPROC_PER_NODE=4 TP=1 EP=1 MB=1 GB=64 STEPS=100 \
 
 The config selects the recipe through `MegatronTrainRunner`; the same
 `scripts/train.py` entry runs PI0.5
-(`configs/pi05/pi05_paligemma_libero_10_mcore.py`) and LingBot.
+(`configs/pi05/pi05_paligemma_libero_10_mcore.py`) and LingBot. MCore configs
+persist Megatron checkpoints under `WORK_DIR` because their `mcore_save` flag
+is enabled; pass `--save <dir>` yourself to override the location.
 
 Match Native gradient accumulation, LR/scheduler, precision, attention/MoE,
 trainable scope, noise/time and sample stream before comparing losses. The

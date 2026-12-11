@@ -1,11 +1,11 @@
 """Native Megatron-Core LingBot-VLA-v2 recipe for the single training entry.
 
-Launch with ``bash scripts/train_mcore.sh <this config> [work dir]`` plus any
-extra Megatron-Core flags. Only the recipe selection and the Megatron argument
-namespace live here: ``MegatronTrainRunner`` forwards them to ``run_mcore``,
-which delegates initialization and the training loop to Megatron's
-``pretrain``. Online and replay data modes keep their previous environment
-variables and defaults.
+Launch with ``WORK_DIR=/path/to/out bash scripts/train_mcore.sh <this
+config>`` plus extra Megatron-Core flags. Only the recipe selection and the
+Megatron argument namespace live here: ``MegatronTrainRunner`` forwards them to
+``run_mcore``, which delegates initialization and the training loop to
+Megatron's ``pretrain``. Online and replay data modes keep their previous
+environment variables and defaults.
 """
 
 import os  # noqa: E402
@@ -197,6 +197,8 @@ else:
 runner = dict(
     type='MegatronTrainRunner',
     mcore_recipe='lingbot-vla-v2',
+    # Persist Megatron checkpoints under the run's WORK_DIR.
+    mcore_save=True,
     mcore_args=_mcore_args(),
     mcore_required_env=_REQUIRED_ENV,
     mcore_required_files=_REQUIRED_FILES,

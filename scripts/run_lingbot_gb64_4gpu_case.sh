@@ -99,7 +99,7 @@ elif [[ "${BACKEND}" == mcore ]]; then
     bash scripts/train_mcore.sh \
       "${ROOT}/configs/lingbot_vla_v2/lingbot_vla_v2_mcore.py" \
       --lingbot-replay-order official_step_rank \
-      --lingbot-sampler-seed 42 --log-interval 1 --eval-iters 0 \
+      --log-interval 1 \
       "${RECOMPUTE_ARG[@]}" 2>&1 | tee "${OUT}/console.log"
 else
   echo "unsupported BACKEND=${BACKEND}" >&2

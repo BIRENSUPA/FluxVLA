@@ -817,6 +817,7 @@ def test_mcore_config_builds_recipe_args(monkeypatch, tmp_path, mode):
             inputs / 'manifest.json')
         assert '--lingbot-data-path' not in args
     assert config.runner.mcore_recipe == 'lingbot-vla-v2'
+    assert config.runner.mcore_save is True
     assert 'LINGBOT_CHECKPOINT' in config.runner.mcore_required_env
 
 

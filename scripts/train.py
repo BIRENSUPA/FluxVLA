@@ -59,8 +59,11 @@ _DISTRIBUTED_ENV_KEYS = (
 
 
 def parse_args():
+    # ``allow_abbrev=False`` keeps Megatron flags (forwarded verbatim by
+    # ``parse_known_args``) from being consumed as prefixes of FluxVLA flags.
     parser = argparse.ArgumentParser(
-        description='Train a model with the given configuration.')
+        description='Train a model with the given configuration.',
+        allow_abbrev=False)
     parser.add_argument(
         '--config',
         type=str,
@@ -436,20 +439,58 @@ def _is_mcore_runner(cfg) -> bool:
     return getattr(runner_type, '__name__', None) == 'MegatronTrainRunner'
 
 
+def _has_megatron_save_flag(argv) -> bool:
+    return any(arg == '--save' or arg.startswith('--save=') for arg in argv)
+
+
 def _train_mcore(args, cfg, extra_args=()):
     """Run one MCore recipe through Megatron's native ``pretrain`` loop.
 
     The FluxVLA dataset/metric/optimizer config keys are intentionally not
     consumed here: Megatron's argument namespace and ``pretrain`` own those.
+    Unsupported FluxVLA flags fail explicitly instead of being ignored.
     """
+    if args.resume_from is not None:
+        raise SystemExit(
+            'MCore runs resume through Megatron checkpoint flags; pass '
+            '--load <checkpoint> after the config instead of --resume-from.')
+    if getattr(args, 'eval_after_train', False):
+        raise SystemExit(
+            '--eval-after-train is not supported for MCore configs; run the '
+            'evaluation entry separately after training.')
+    ignored = [
+        key for key in ('train_dataloader', 'model', 'optimizer',
+                        'lr_scheduler', 'metric', 'eval')
+        if cfg.get(key, None) is not None
+    ]
+    if ignored:
+        overwatch.warning('MCore config ignores FluxVLA-only keys: %s',
+                          ', '.join(ignored))
     if overwatch.is_rank_zero():
         _save_resolved_config(cfg, args.work_dir)
     cfg.runner.cfg = cfg
     cfg.runner.args = args
     runner = build_runner_from_cfg(cfg.runner)
     runner.mcore_args.extend(str(arg) for arg in extra_args)
-    if '--save' not in runner.mcore_args:
+    if runner.mcore_save and not _has_megatron_save_flag(runner.mcore_args):
         runner.mcore_args.extend(['--save', args.work_dir])
+    if not _has_megatron_save_flag(runner.mcore_args):
+        overwatch.warning('MCore run has no checkpoint output; set '
+                          'mcore_save=True in the config or pass --save.')
+    if overwatch.is_rank_zero():
+        # Keep the executed Megatron argument list next to the resolved config
+        # so config-only inspection still reproduces the run.
+        with open(
+                os.path.join(args.work_dir, 'mcore_argv.json'),
+                'w',
+                encoding='utf-8') as handle:
+            json.dump(
+                {
+                    'recipe': runner.mcore_recipe,
+                    'argv': runner.mcore_args
+                },
+                handle,
+                indent=2)
     runner.run_setup()
     return runner.run()
 
